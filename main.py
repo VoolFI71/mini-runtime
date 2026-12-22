@@ -1,5 +1,7 @@
 from collections import deque
 from task import Task
+from future import Future
+
 class Pause:
     def __await__(self):
         res = yield "paused"
@@ -18,16 +20,27 @@ class EventLoop:
         while self.ready:
             task = self.ready.popleft()
             task.step()
-            if not task.done:
+            if not task.done and not task.waiting:
                 self.ready.append(task)
 
-async def worker(name):
-    for i in range(1, 4):
-        print(i, name)
-        await Pause()
+async def consumer(name, future):
+    print("Ожидаю результат")
+    result = await future
+    print(name, result)
+
+async def producer(future):
+    print("Начинаем")
+    await Pause()
+    await Pause()
+    future.set_result(42)
+    print("Завершаем")
+
 
 eventloop = EventLoop()
+future = Future(eventloop)
 
-eventloop.create_task(worker("A"))
-eventloop.create_task(worker("B"))
+eventloop.create_task(consumer("1", future))
+eventloop.create_task(consumer("2", future))
+eventloop.create_task(producer(future))
+
 eventloop.run()
