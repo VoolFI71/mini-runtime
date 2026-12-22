@@ -1,5 +1,5 @@
 from collections import deque
-
+from task import Task
 class Pause:
     def __await__(self):
         res = yield "paused"
@@ -10,16 +10,16 @@ class EventLoop:
         self.ready = deque()
 
     def create_task(self, coro):
-        self.ready.append(coro)
+        task = Task(coro)
+        self.ready.append(task)
+        return task
 
     def run(self):
         while self.ready:
-            coro = self.ready.popleft()
-            try:
-                coro.send(None)
-                self.ready.append(coro)
-            except StopIteration:
-                pass
+            task = self.ready.popleft()
+            task.step()
+            if not task.done:
+                self.ready.append(task)
 
 async def worker(name):
     for i in range(1, 4):
