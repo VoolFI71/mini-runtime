@@ -35,4 +35,4 @@ suspended until the result is set. Socket readiness completes the associated Fut
 allowing the task to retry the non-blocking operation.
 
 This educational runtime supports one pending selector registration per socket.
-Unhandled task exceptions propagate out of the loop. Timers and cancellation are still pending.
+Tasks store exceptions and re-raise them when awaited. The run() helper re-raises errors from the main task. Errors in unawaited background tasks can go unnoticed. Timers and cancellation are still pending.

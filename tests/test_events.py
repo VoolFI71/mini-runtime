@@ -37,10 +37,10 @@ class RunningLoopTests(unittest.TestCase):
 
     def test_cleanup_after_error(self):
         async def fail():
-            raise ValueError("test failure")
+            raise KeyboardInterrupt()
 
         self.loop.create_task(fail())
-        with self.assertRaises(ValueError):
+        with self.assertRaises(KeyboardInterrupt):
             self.loop.run()
         with self.assertRaisesRegex(RuntimeError, "no running event loop"):
             get_running_loop()

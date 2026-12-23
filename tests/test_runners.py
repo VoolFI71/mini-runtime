@@ -39,6 +39,27 @@ class RunnerTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "no running event loop"):
             mr.get_running_loop()
 
+    def test_failed_task_wakes_waiter_and_does_not_stop_sibling(self):
+        error = ValueError("worker failed")
+
+        async def fail():
+            await mr.Pause()
+            raise error
+
+        async def sibling():
+            await mr.Pause()
+            return 42
+
+        async def main():
+            failed = mr.create_task(fail())
+            other = mr.create_task(sibling())
+            with self.assertRaises(ValueError) as caught:
+                await failed
+            self.assertIs(caught.exception, error)
+            return await other
+
+        self.assertEqual(mr.run(main()), 42)
+
     def test_unresolved_future(self):
         async def blocked():
             await mr.get_running_loop().create_future()

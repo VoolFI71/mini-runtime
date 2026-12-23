@@ -13,6 +13,8 @@ def run(coro):
         loop.run()
         if not task.done:
             raise RuntimeError("Event loop stopped before the main task completed")
+        if task.exception is not None:
+            raise task.exception
         return task.result
     finally:
         loop.selector.close()

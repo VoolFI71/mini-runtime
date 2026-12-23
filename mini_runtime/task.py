@@ -17,6 +17,8 @@ class Task(Future):
                     self.waiting = True
             except StopIteration as error:
                 self.set_result(error.value)
+            except Exception as error:
+                self.set_exception(error)
 
 
 def create_task(coro):
