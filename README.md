@@ -1,26 +1,38 @@
 # mini-runtime
 
-A small Python runtime built from scratch to learn how coroutine scheduling works.
+A small Python runtime for learning cooperative scheduling and non-blocking TCP I/O.
+The runtime uses the standard library and has no dependency on asyncio.
 
-## Run
+## Run from the repository root
 
-With Python 3.8+ installed, run the demo from the project directory.
+Use Python 3.8 or newer. Each server listens on 127.0.0.1:8888, so run one at a time.
 
 ```sh
-python main.py
+python -m examples.futures
+python -m examples.echo_server
+python -m examples.selector_server
+python -m unittest discover -s tests
+python -m benchmarks.benchmark
 ```
 
-```text
-1 A
-1 B
-2 A
-2 B
-3 A
-3 B
-```
+To install the library for use outside the repository, run `python -m pip install -e .`.
+
+## Structure
+
+- mini_runtime/events.py tracks the current thread's running loop.
+- `mini_runtime/loop.py` schedules tasks and polls the selector.
+- `mini_runtime/network.py` provides the socket methods inherited by EventLoop.
+- `mini_runtime/task.py` advances a coroutine and keeps its return value.
+- `mini_runtime/future.py` resumes waiting tasks when a result becomes available.
+- `examples/` contains the shared Future demo, TCP echo server and standalone selector demo.
+- `benchmarks/` compares the same echo workload on mini-runtime and asyncio.
 
 ## How it works
 
-The event loop takes a coroutine from the front of a deque and resumes it with `send(None)`. Each worker prints one line and yields control through `await Pause()`. The loop moves suspended coroutines to the back of the queue and drops completed ones when they raise `StopIteration`.
+`EventLoop.run()` advances one ready task per iteration. A task that yields through
+`Pause` returns to the ready queue. A task waiting on a pending `Future` stays
+suspended until the result is set. Socket readiness completes the associated Future,
+allowing the task to retry the non-blocking operation.
 
-Every suspended coroutine is immediately ready to run again. The loop does not yet support timers or I/O waits.
+This educational runtime supports one pending selector registration per socket.
+Unhandled task exceptions propagate out of the loop. Timers and cancellation are still pending.

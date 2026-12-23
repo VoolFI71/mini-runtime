@@ -1,4 +1,5 @@
-from future import Future
+from .future import Future
+
 
 class Task:
     def __init__(self, coro):

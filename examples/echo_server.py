@@ -1,6 +1,6 @@
 import socket
 
-from main import EventLoop
+from mini_runtime import EventLoop
 
 
 async def handle_client(loop, client, address):
@@ -10,20 +10,20 @@ async def handle_client(loop, client, address):
             data = await loop.sock_recv(client, 4096)
             if not data:
                 break
-            print("Received:", address, data)
+            await loop.sock_sendall(client, data)
     except OSError as error:
-        print("Read error:", address, error)
+        print("Client error:", address, error)
     finally:
         client.close()
         print("Disconnected:", address)
 
 
-async def serve(loop):
+async def serve(loop, port=8888):
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
-        server.bind(("127.0.0.1", 8888))
+        server.bind(("127.0.0.1", port))
         server.listen()
         server.setblocking(False)
-        print("Listening on 127.0.0.1:8888")
+        print(f"Listening on 127.0.0.1:{server.getsockname()[1]}", flush=True)
 
         while True:
             try:
@@ -33,7 +33,7 @@ async def serve(loop):
             loop.create_task(handle_client(loop, client, address))
 
 
-if __name__ == "__main__":
+def main():
     loop = EventLoop()
     loop.create_task(serve(loop))
     try:
@@ -41,7 +41,11 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         pass
     finally:
-        for key in list(loop.selectors.get_map().values()):
-            loop.selectors.unregister(key.fileobj)
+        for key in list(loop.selector.get_map().values()):
+            loop.selector.unregister(key.fileobj)
             key.fileobj.close()
-        loop.selectors.close()
+        loop.selector.close()
+
+
+if __name__ == "__main__":
+    main()

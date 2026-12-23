@@ -20,5 +20,4 @@ class Future:
             task.waiting = False
             self.loop.ready.append(task)
 
-        
         self.waiters.clear()

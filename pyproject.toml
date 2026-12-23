@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mini-runtime"
+version = "0.1.0"
+description = "A cooperative Python runtime with selector-based TCP I/O"
+requires-python = ">=3.8"
+
+[tool.setuptools]
+packages = ["mini_runtime"]

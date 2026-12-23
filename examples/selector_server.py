@@ -36,7 +36,7 @@ def read_client(selector, client, address):
     print("Disconnected:", address)
 
 
-if __name__ == "__main__":
+def main():
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server, selectors.DefaultSelector() as selector:
         server.bind(("127.0.0.1", 8888))
         server.listen()
@@ -57,3 +57,7 @@ if __name__ == "__main__":
                 selector.unregister(key.fileobj)
                 if key.fileobj is not server:
                     key.fileobj.close()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,53 @@
+import selectors
+from collections import deque
+
+from .events import _get_running_loop, _set_running_loop
+from .future import Future
+from .network import SocketMixin
+from .task import Task
+
+
+class Pause:
+    def __await__(self):
+        res = yield "paused"
+        return res
+
+
+class EventLoop(SocketMixin):
+    def __init__(self):
+        self.ready = deque()
+        self.selector = selectors.DefaultSelector()
+
+    def create_future(self):
+        return Future(self)
+
+    def create_task(self, coro):
+        task = Task(coro)
+        self.ready.append(task)
+        return task
+
+    def run(self):
+        if _get_running_loop() is not None:
+            raise RuntimeError("An event loop is already running in this thread")
+
+        _set_running_loop(self)
+        try:
+            while self.ready or self.selector.get_map():
+                if self.selector.get_map():
+                    if self.ready:
+                        events = self.selector.select(0)
+                    else:
+                        events = self.selector.select(None)
+                    for key, mask in events:
+                        future = key.data
+                        self.selector.unregister(key.fileobj)
+                        future.set_result(None)
+
+                if self.ready:
+                    task = self.ready.popleft()
+                    task.step()
+
+                    if not task.done and not task.waiting:
+                        self.ready.append(task)
+        finally:
+            _set_running_loop(None)
