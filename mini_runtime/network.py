@@ -20,12 +20,13 @@ class SocketMixin:
             try:
                 sent = sock.send(remaining)
             except BlockingIOError:
-                await self.wait_writable(sock)
+                pass
+            else:
+                if sent == 0:
+                    raise ConnectionError("Socket closed during send")
+                remaining = remaining[sent:]
                 continue
-
-            if sent == 0:
-                raise ConnectionError("Socket closed during send")
-            remaining = remaining[sent:]
+            await self.wait_writable(sock)
 
     async def sock_recv(self, sock, size):
         while True:
@@ -33,7 +34,8 @@ class SocketMixin:
                 data = sock.recv(size)
                 return data
             except BlockingIOError:
-                await self.wait_readable(sock)
+                pass
+            await self.wait_readable(sock)
 
     async def sock_accept(self, sock):
         while True:
@@ -42,4 +44,5 @@ class SocketMixin:
                 client.setblocking(False)
                 return client, address
             except BlockingIOError:
-                await self.wait_readable(sock)
+                pass
+            await self.wait_readable(sock)
