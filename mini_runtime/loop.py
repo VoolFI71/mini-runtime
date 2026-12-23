@@ -22,7 +22,7 @@ class EventLoop(SocketMixin):
         return Future(self)
 
     def create_task(self, coro):
-        task = Task(coro)
+        task = Task(coro, self)
         self.ready.append(task)
         return task
 

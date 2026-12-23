@@ -1,11 +1,11 @@
 from .future import Future
+from .events import get_running_loop
 
+class Task(Future):
 
-class Task:
-    def __init__(self, coro):
+    def __init__(self, coro, loop):
+        super().__init__(loop)
         self.coro = coro
-        self.done = False
-        self.result = None
         self.waiting = False
 
     def step(self):
@@ -16,5 +16,8 @@ class Task:
                     val.waiters.append(self)
                     self.waiting = True
             except StopIteration as error:
-                self.done = True
-                self.result = error.value
+                self.set_result(error.value)
+
+
+def create_task(coro):
+    return get_running_loop().create_task(coro)
