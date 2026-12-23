@@ -29,10 +29,11 @@ To install the library for use outside the repository, run `python -m pip instal
 
 ## How it works
 
-`EventLoop.run()` advances one ready task per iteration. A task that yields through
+`EventLoop.run()` advances up to 16 ready tasks per iteration. A task that yields through
 `Pause` returns to the ready queue. A task waiting on a pending `Future` stays
-suspended until the result is set. Socket readiness completes the associated Future,
-allowing the task to retry the non-blocking operation.
+suspended until the result or exception is set. For socket I/O, the coroutine yields
+an `IOWait` request. The selector stores the waiting task directly. On readiness the
+loop removes the registration and queues the task to retry the socket operation.
 
 This educational runtime supports one pending selector registration per socket.
 Tasks store exceptions and re-raise them when awaited. The run() helper re-raises errors from the main task. Errors in unawaited background tasks can go unnoticed. Timers and cancellation are still pending.

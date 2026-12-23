@@ -1,18 +1,27 @@
 import selectors
 
 
+class IOWait:
+    """Tell the scheduler which socket and readiness event to wait for."""
+
+    __slots__ = ("sock", "event")
+
+    def __init__(self, sock, event):
+        self.sock = sock
+        self.event = event
+
+    def __await__(self):
+        yield self
+
+
 class SocketMixin:
-    """Socket operations using the event loop's selector and futures."""
+    """Non-blocking socket operations with one-shot readiness waits."""
 
     async def wait_readable(self, sock):
-        future = self.create_future()
-        self.selector.register(sock, selectors.EVENT_READ, future)
-        await future
+        await IOWait(sock, selectors.EVENT_READ)
 
     async def wait_writable(self, sock):
-        future = self.create_future()
-        self.selector.register(sock, selectors.EVENT_WRITE, future)
-        await future
+        await IOWait(sock, selectors.EVENT_WRITE)
 
     async def sock_sendall(self, sock, data):
         remaining = memoryview(data).cast("B")

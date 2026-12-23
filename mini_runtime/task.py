@@ -1,5 +1,7 @@
-from .future import Future
 from .events import get_running_loop
+from .future import Future
+from .network import IOWait
+
 
 class Task(Future):
 
@@ -11,9 +13,18 @@ class Task(Future):
     def step(self):
         if not self.done and not self.waiting:
             try:
-                val = self.coro.send(None)
-                if isinstance(val, Future):
-                    val.waiters.append(self)
+                request = self.coro.send(None)
+                while isinstance(request, IOWait):
+                    try:
+                        self.loop.selector.register(request.sock, request.event, self)
+                    except (KeyError, ValueError, OSError) as error:
+                        # Let the coroutine handle registration failures at the await site.
+                        request = self.coro.throw(error)
+                    else:
+                        self.waiting = True
+                        return
+                if isinstance(request, Future):
+                    request.waiters.append(self)
                     self.waiting = True
             except StopIteration as error:
                 self.set_result(error.value)
@@ -23,3 +34,7 @@ class Task(Future):
 
 def create_task(coro):
     return get_running_loop().create_task(coro)
+
+
+def current_task():
+    return get_running_loop().current_task

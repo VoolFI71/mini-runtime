@@ -17,6 +17,7 @@ class EventLoop(SocketMixin):
     def __init__(self):
         self.ready = deque()
         self.selector = selectors.DefaultSelector()
+        self.current_task = None
 
     def create_future(self):
         return Future(self)
@@ -38,14 +39,19 @@ class EventLoop(SocketMixin):
                         events = self.selector.select(0)
                     else:
                         events = self.selector.select(None)
-                    for key, mask in events:
-                        future = key.data
+                    for key, _ in events:
                         self.selector.unregister(key.fileobj)
-                        future.set_result(None)
+                        task = key.data
+                        task.waiting = False
+                        self.ready.append(task)
 
                 for _ in range(min(16, len(self.ready))):
                     task = self.ready.popleft()
-                    task.step()
+                    self.current_task = task
+                    try:
+                        task.step()
+                    finally:
+                        self.current_task = None
 
                     if not task.done and not task.waiting:
                         self.ready.append(task)
