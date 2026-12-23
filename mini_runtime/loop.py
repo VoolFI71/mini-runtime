@@ -43,7 +43,7 @@ class EventLoop(SocketMixin):
                         self.selector.unregister(key.fileobj)
                         future.set_result(None)
 
-                if self.ready:
+                for _ in range(min(16, len(self.ready))):
                     task = self.ready.popleft()
                     task.step()
 
