@@ -1,4 +1,7 @@
+import heapq
+import itertools
 import selectors
+import time
 from collections import deque
 
 from .events import _get_running_loop, _set_running_loop
@@ -18,6 +21,8 @@ class EventLoop(SocketMixin):
         self.ready = deque()
         self.selector = selectors.DefaultSelector()
         self.current_task = None
+        self.timers = []
+        self.counter = itertools.count()
 
     def create_future(self):
         return Future(self)
@@ -26,6 +31,18 @@ class EventLoop(SocketMixin):
         task = Task(coro, self)
         self.ready.append(task)
         return task
+
+    def call_later(self, delay, future):
+        launch_time = time.monotonic() + delay
+        number = next(self.counter)
+        heapq.heappush(self.timers, (launch_time, number, future))
+
+    def _process_timers(self):
+        time_now = time.monotonic()
+        while self.timers and self.timers[0][0] <= time_now:
+            _, _, future = heapq.heappop(self.timers)
+            if not future.done:
+                future.set_result(None)
 
     def run(self):
         if _get_running_loop() is not None:
