@@ -44,24 +44,30 @@ class EventLoop(SocketMixin):
             if not future.done:
                 future.set_result(None)
 
+    def _get_timeout(self):
+        if self.ready:
+            return 0
+        if self.timers:
+            return max(self.timers[0][0] - time.monotonic(), 0)
+        return None
+
     def run(self):
         if _get_running_loop() is not None:
             raise RuntimeError("An event loop is already running in this thread")
 
         _set_running_loop(self)
         try:
-            while self.ready or self.selector.get_map():
+            while self.ready or self.selector.get_map() or self.timers:
                 if self.selector.get_map():
-                    if self.ready:
-                        events = self.selector.select(0)
-                    else:
-                        events = self.selector.select(None)
+                    events = self.selector.select(self._get_timeout())
                     for key, _ in events:
                         self.selector.unregister(key.fileobj)
                         task = key.data
                         task.waiting = False
                         self.ready.append(task)
-
+                elif not self.ready:
+                    time.sleep(self._get_timeout())
+                self._process_timers()
                 for _ in range(min(16, len(self.ready))):
                     task = self.ready.popleft()
                     self.current_task = task
